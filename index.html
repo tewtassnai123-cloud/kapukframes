@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KapukFrames — วอลเปเปอร์ภาพนิ่ง & เคลื่อนไหว</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f172a; --surface: #162032; --surface-2: #1e293b;
+      --text: #f1f5f9; --muted: #94a3b8; --border: rgba(148,163,184,.2); --accent: #6366f1;
+    }
+    [data-theme="light"] {
+      --bg: #f4f3ef; --surface: #ffffff; --surface-2: #eceae4;
+      --text: #1e293b; --muted: #64748b; --border: rgba(30,41,59,.16); --accent: #4f46e5;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "IBM Plex Sans Thai", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    .topbar {
+      position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 10px;
+      justify-content: space-between; align-items: center; padding: 14px 20px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 700; font-size: 18px; }
+    .actions, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, input, select {
+      font: inherit; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); padding: 8px 12px;
+    }
+    button { cursor: pointer; font-weight: 500; }
+    button.primary { background: var(--accent); border-color: transparent; color: #fff; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .filters button.active { background: var(--accent); color: #fff; border-color: transparent; }
+    .ad-strip {
+      display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px;
+      margin-bottom: 18px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 13px; color: var(--muted);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+    .thumb { position: relative; aspect-ratio: 16/9; background: var(--surface-2); }
+    .thumb.portrait { aspect-ratio: 9/16; max-height: 360px; margin: 0 auto; }
+    .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge {
+      position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 999px; background: rgba(15,23,42,.8); color: #fff;
+    }
+    .card-body { padding: 12px; display: grid; gap: 8px; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .admin-panel { display: none; margin-bottom: 18px; padding: 16px; border-radius: 14px; background: var(--surface); border: 1px dashed var(--accent); }
+    .admin-panel.open { display: grid; gap: 10px; }
+    .admin-only { display: none !important; }
+    body.is-admin .admin-only { display: inline-flex !important; }
+    dialog { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); max-width: 640px; width: calc(100% - 24px); padding: 18px; }
+    dialog::backdrop { background: rgba(0,0,0,.65); }
+    canvas { max-width: 100%; border-radius: 10px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">KapukFrames</div>
+    <div class="actions">
+      <input id="searchInput" type="search" placeholder="ค้นหาชื่อ / แท็ก..." />
+      <button id="themeBtn" type="button">🌙 Dark</button>
+      <button id="adminAuthBtn" type="button">เข้าสู่ระบบแอดมิน</button>
+      <button id="toggleUploadBtn" type="button" class="primary admin-only">+ อัปโหลดขึ้น R2</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="uploadPanel" class="admin-panel">
+      <strong>อัปโหลดวอลเปเปอร์จริง (แสดงเฉพาะแอดมิน)</strong>
+      <div class="row">
+        <input id="titleInput" placeholder="ชื่อผลงาน" />
+        <select id="typeInput">
+          <option value="static">Static</option>
+          <option value="live">Live (MP4/WebM)</option>
+        </select>
+        <select id="ratioInput">
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16</option>
+        </select>
+        <input id="fileInput" type="file" accept="image/*,video/mp4,video/webm" />
+        <button id="saveBtn" type="button" class="primary">บันทึก</button>
+      </div>
+      <div class="meta" id="uploadStatus">พร้อมใช้งาน</div>
+    </section>
+
+    <div class="filters" id="filters">
+      <button class="active" data-filter="all">ทั้งหมด</button>
+      <button data-filter="static">ภาพนิ่ง</button>
+      <button data-filter="live">เคลื่อนไหว</button>
+      <button data-filter="16:9">16:9</button>
+      <button data-filter="9:16">9:16</button>
+    </div>
+
+    <div class="ad-strip">
+      <span><strong>AD</strong> — โซนโฆษณาแบบไม่บังฟีด</span>
+      <span id="modeHint">โหมดผู้เยี่ยมชม</span>
+    </div>
+
+    <section class="grid" id="gallery"></section>
+  </main>
+
+  <dialog id="authDialog">
+    <form method="dialog" style="display:grid;gap:10px">
+      <strong>ล็อกอินแอดมิน (Supabase Auth)</strong>
+      <input id="adminEmail" type="email" placeholder="อีเมลแอดมิน" required />
+      <input id="adminPassword" type="password" placeholder="รหัสผ่าน" required />
+      <div class="row">
+        <button id="confirmLoginBtn" type="button" class="primary">เข้าสู่ระบบ</button>
+        <button value="cancel">ยกเลิก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlDialog">
+    <div class="row" style="justify-content:space-between">
+      <strong id="dlTitle">ดาวน์โหลด</strong>
+      <button id="closeDlBtn" type="button">ปิด</button>
+    </div>
+    <p class="meta" id="dlMeta"></p>
+    <div class="row">
+      <a id="dlLink" download><button type="button" class="primary">ดาวน์โหลดไฟล์</button></a>
+      <button id="blurBtn" type="button">แปลง 9:16 → 16:9 (Ambient Blur)</button>
+    </div>
+    <canvas id="blurCanvas" width="1280" height="720" hidden></canvas>
+  </dialog>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const cfg = window.KAPUK_CONFIG || {};
+    const sb = (cfg.supabaseUrl && cfg.supabaseAnonKey)
+      ? createClient(cfg.supabaseUrl, cfg.supabaseAnonKey)
+      : null;
+
+    const localSeed = [
+      { id: "1", title: "น้องหมีผิงไฟป่าสน", media_type: "static", ratio: "16:9", preview_url: "./assets/bear-campfire-16x9.jpg", file_url: "./assets/bear-campfire-16x9.jpg", tags: "bear cozy" },
+      { id: "2", title: "เสาโทริอิหมอกยามเช้า", media_type: "static", ratio: "9:16", preview_url: "./assets/torii-9x16.jpg", file_url: "./assets/torii-9x16.jpg", tags: "japan mobile" }
+    ];
+
+    let items = localSeed;
+    let isAdmin = false;
+    let filter = "all";
+    let current = null;
+
+    const gallery = document.getElementById("gallery");
+    const themeBtn = document.getElementById("themeBtn");
+    const adminAuthBtn = document.getElementById("adminAuthBtn");
+    const uploadPanel = document.getElementById("uploadPanel");
+    const authDialog = document.getElementById("authDialog");
+    const dlDialog = document.getElementById("dlDialog");
+
+    const setTheme = (t) => {
+      document.documentElement.dataset.theme = t;
+      localStorage.setItem("kapuk_theme", t);
+      themeBtn.textContent = t === "dark" ? "🌙 Dark" : "☀️ Light";
+    };
+    setTheme(localStorage.getItem("kapuk_theme") || "dark");
+    themeBtn.onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+    async function refreshAdminState() {
+      if (!sb) return;
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) { isAdmin = false; }
+      else {
+        const { data } = await sb.from("admin_users").select("user_id").eq("user_id", session.user.id).maybeSingle();
+        isAdmin = Boolean(data);
+      }
+      document.body.classList.toggle("is-admin", isAdmin);
+      adminAuthBtn.textContent = isAdmin ? "ออกจากระบบแอดมิน" : "เข้าสู่ระบบแอดมิน";
+      document.getElementById("modeHint").textContent = isAdmin ? "โหมดแอดมิน (เชื่อมต่อ DB แล้ว)" : "โหมดผู้เยี่ยมชม";
+      if (!isAdmin) uploadPanel.classList.remove("open");
+      render();
+    }
+
+    adminAuthBtn.onclick = async () => {
+      if (!sb) { alert("ยังไม่ได้ใส่ supabaseUrl / supabaseAnonKey ใน config.js"); return; }
+      if (isAdmin) { await sb.auth.signOut(); await refreshAdminState(); return; }
+      authDialog.showModal();
+    };
+
+    document.getElementById("confirmLoginBtn").onclick = async () => {
+      const email = document.getElementById("adminEmail").value.trim();
+      const password = document.getElementById("adminPassword").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { alert(error.message); return; }
+      authDialog.close();
+      await refreshAdminState();
+    };
+
+    document.getElementById("toggleUploadBtn").onclick = () => uploadPanel.classList.toggle("open");
+
+    document.getElementById("saveBtn").onclick = async () => {
+      if (!isAdmin || !sb || !cfg.uploadEndpoint) {
+        alert("ต้องล็อกอินแอดมินและตั้งค่า uploadEndpoint (Cloudflare Worker) ก่อนครับ");
+        return;
+      }
+      const file = document.getElementById("fileInput").files?.[0];
+      if (!file) { alert("เลือกไฟล์ก่อนนะ"); return; }
+      const status = document.getElementById("uploadStatus");
+      status.textContent = "กำลังขอสิทธิ์อัปโหลดขึ้น R2...";
+
+      const { data: { session } } = await sb.auth.getSession();
+      const signRes = await fetch(cfg.uploadEndpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ fileName: file.name, contentType: file.type })
+      });
+      const { uploadUrl, publicUrl } = await signRes.json();
+
+      status.textContent = "กำลังอัปโหลดไฟล์...";
+      await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+
+      const title = document.getElementById("titleInput").value.trim() || file.name;
+      const media_type = document.getElementById("typeInput").value;
+      const ratio = document.getElementById("ratioInput").value;
+
+      const { error } = await sb.from("wallpapers").insert({
+        title, media_type, ratio, preview_url: publicUrl, file_url: publicUrl, poster_url: media_type === "static" ? publicUrl : ""
+      });
+      status.textContent = error ? error.message : "อัปโหลดและบันทึกลงฐานข้อมูลเรียบร้อย!";
+      await loadItems();
+    };
+
+    async function loadItems() {
+      if (!sb) { render(); return; }
+      const { data, error } = await sb.from("wallpapers").select("*").order("created_at", { ascending: false });
+      if (!error && data?.length) items = data;
+      render();
+    }
+
+    document.getElementById("filters").onclick = (e) => {
+      const b = e.target.closest("button[data-filter]");
+      if (!b) return;
+      filter = b.dataset.filter;
+      document.querySelectorAll("#filters button").forEach(x => x.classList.toggle("active", x === b));
+      render();
+    };
+    document.getElementById("searchInput").oninput = render;
+
+    function render() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const list = items.filter(it =>
+        (filter === "all" || it.media_type === filter || it.ratio === filter) &&
+        (!q || (it.title + " " + (it.tags || "")).toLowerCase().includes(q))
+      );
+      gallery.innerHTML = list.map(it => `
+        <article class="card">
+          <div class="thumb ${it.ratio === "9:16" ? "portrait" : ""}">
+            ${it.media_type === "live"
+              ? `<video src="${it.preview_url}" poster="${it.poster_url || ""}" muted loop autoplay playsinline></video>`
+              : `<img src="${it.preview_url}" alt="${it.title}" loading="lazy" />`}
+            <span class="badge">${it.media_type.toUpperCase()} • ${it.ratio}</span>
+          </div>
+          <div class="card-body">
+            <strong>${it.title}</strong>
+            <div class="meta">${it.ratio} • ${it.media_type === "live" ? "วิดีโอหน้าจอ" : "ภาพนิ่ง"}</div>
+            <button type="button" onclick="window.__openDl('${it.id}')">ดาวน์โหลด</button>
+          </div>
+        </article>
+      `).join("") || `<p class="meta">ไม่พบรายการ</p>`;
+    }
+
+    window.__openDl = (id) => {
+      current = items.find(x => String(x.id) === String(id));
+      if (!current) return;
+      document.getElementById("dlTitle").textContent = current.title;
+      document.getElementById("dlMeta").textContent = `${current.media_type.toUpperCase()} • ${current.ratio}`;
+      const a = document.getElementById("dlLink");
+      a.href = current.file_url;
+      a.download = current.title;
+      document.getElementById("blurCanvas").hidden = true;
+      dlDialog.showModal();
+    };
+    document.getElementById("closeDlBtn").onclick = () => dlDialog.close();
+
+    document.getElementById("blurBtn").onclick = async () => {
+      if (!current) return;
+      const c = document.getElementById("blurCanvas");
+      const ctx = c.getContext("2d");
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.src = current.poster_url || current.preview_url;
+      await img.decode().catch(() => {});
+      ctx.clearRect(0, 0, c.width, c.height);
+      if (img.naturalWidth) {
+        ctx.save(); ctx.filter = "blur(24px) brightness(.75)";
+        ctx.drawImage(img, 0, 0, c.width, c.height); ctx.restore();
+        const w = img.naturalWidth * (c.height / img.naturalHeight);
+        ctx.drawImage(img, (c.width - w) / 2, 0, w, c.height);
+      }
+      c.hidden = false;
+    };
+
+    await loadItems();
+    await refreshAdminState();
+  </script>
+</body>
+</html>
